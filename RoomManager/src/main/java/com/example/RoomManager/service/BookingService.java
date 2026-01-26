@@ -1,102 +1,106 @@
 package com.example.RoomManager.service;
 
-import com.example.RoomManager.dto.BookRoomRequest;
-import com.example.RoomManager.entity.Booking;
-import com.example.RoomManager.entity.DailyStock;
-import com.example.RoomManager.entity.RoomItemRequirement;
-import com.example.RoomManager.entity.Stock;
+import com.example.RoomManager.constants.BookingStatus;
+import com.example.RoomManager.constants.ProductType;
+import com.example.RoomManager.dto.CreateBookingRequest;
+import com.example.RoomManager.entity.*;
+import com.example.RoomManager.repository.ApartmentRepository;
 import com.example.RoomManager.repository.BookingRepository;
-import com.example.RoomManager.repository.DailyStockRepository;
-import com.example.RoomManager.repository.RoomItemRequirementRepository;
-import com.example.RoomManager.repository.StockRepository;
+import com.example.RoomManager.repository.InventoryRepository;
+import com.example.RoomManager.repository.RoomRepository;
 import jakarta.transaction.Transactional;
-import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.List;
+import java.util.Optional;
 
-@Data
+
 @Service
 @RequiredArgsConstructor
 public class BookingService {
 
-    private final StockRepository stockRepo;
-    private final DailyStockRepository dailyRepo;
     private final BookingRepository bookingRepo;
-    private final RoomItemRequirementRepository reqRepo;
+    private final RoomRepository roomRepo;
+    private final InventoryRepository inventoryRepo;
+    private final PlanningService planningService;
+
 
     @Transactional
-    public Booking book(BookRoomRequest req) {
+    public Booking create(CreateBookingRequest req) {
 
-        List<RoomItemRequirement> requirements = reqRepo.findAll();
+        try{
+            Optional<Room> room = roomRepo.findById(req.getRoomId());
 
-        for (LocalDate date = req.startDate; !date.isAfter(req.endDate); date = date.plusDays(1)) {
+            System.out.println(roomRepo.findById(req.getRoomId()));
+            lock(room.get());
 
-            for (RoomItemRequirement r : requirements) {
+            Booking b = new Booking();
+            b.setRoom(room.get());
+            b.setStartDate(req.getStartDate());
+            b.setEndDate(req.getEndDate());
+            b.setStatus(BookingStatus.BOOKED);
+            Booking saved = bookingRepo.save(b);
+            planningService.plan(b.getRoom().getApartment().getStoreRoom());
 
-                Stock stock = stockRepo.findByBuildingIdAndItemId(req.buildingId, r.getItemId())
-                        .orElseThrow();
 
-                LocalDate finalDate = date;
-                DailyStock daily = dailyRepo
-                        .lockStock(req.buildingId, r.getItemId(), date)
-                        .orElseGet(() -> {
-                            DailyStock d = new DailyStock();
-                            d.setBuildingId(req.buildingId);
-                            d.setItemId(r.getItemId());
-                            d.setDate(finalDate);
-                            d.setReservedQuantity(0);
-                            return d;
-                        });
-
-                int available = stock.getTotalQuantity() - daily.getReservedQuantity();
-
-                if (available < r.getQuantityPerRoom()) {
-                    throw new RuntimeException("Not enough stock on " + date);
-                }
-
-                daily.setReservedQuantity(daily.getReservedQuantity() + r.getQuantityPerRoom());
-                dailyRepo.save(daily);
-            }
+            return bookingRepo.save(b);
+        }
+        catch (Exception ex){
+            System.out.println("Throws Exception");
         }
 
-        Booking booking = new Booking();
-        booking.setRoomId(req.roomId);
-        booking.setBuildingId(req.buildingId);
-        booking.setStartDate(req.startDate);
-        booking.setEndDate(req.endDate);
-        booking.setStatus(Booking.Status.BOOKED);
-
-        return bookingRepo.save(booking);
+        return null;
     }
 
     @Transactional
-    public void cancel(Long bookingId) {
+    public Booking cancel(Long id) {
+        Booking b = active(id);
+        release(b.getRoom());
+        b.setStatus(BookingStatus.CANCELLED);
+        return bookingRepo.save(b);
+    }
 
-        Booking booking = bookingRepo.findById(bookingId).orElseThrow();
+    @Transactional
+    public Booking checkOut(Long id) {
+        Booking b = active(id);
+        consume(b.getRoom());
+        b.setStatus(BookingStatus.CHECKED_OUT);
+        return bookingRepo.save(b);
+    }
 
-        if (booking.getStatus() == Booking.Status.CANCELLED) return;
+    @Transactional
+    public Booking checkIn(Long id) {
+        Booking b = active(id);
+        b.setStatus(BookingStatus.CHECKED_IN);
+        return bookingRepo.save(b);
+    }
 
-        List<RoomItemRequirement> requirements = reqRepo.findAll();
+    private Booking active(Long id){
+        Booking b = bookingRepo.findById(id).orElseThrow();
+        if(b.getStatus()==BookingStatus.CANCELLED || b.getStatus()==BookingStatus.CHECKED_OUT)
+            throw new RuntimeException("Closed booking");
+        return b;
+    }
 
-        for (LocalDate date = booking.getStartDate();
-             !date.isAfter(booking.getEndDate());
-             date = date.plusDays(1)) {
+    private void lock(Room r){ update(r,-1,1); }
+    private void release(Room r){ update(r,1,-1); }
+    private void consume(Room r){ update(r,0,-1); }
 
-            for (RoomItemRequirement r : requirements) {
+    private void update(Room r,int av,int lock){
+        StoreRoom s=r.getApartment().getStoreRoom();
+        int beds=r.getBeds();
+        move(s,ProductType.BEDSHEET,av*beds,lock*beds);
+        move(s,ProductType.PILLOW_COVER,av*(beds*2),lock*(beds*2));
+        move(s,ProductType.TOWEL,av*beds,lock*beds);
+    }
 
-                DailyStock daily = dailyRepo
-                        .lockStock(booking.getBuildingId(), r.getItemId(), date)
-                        .orElseThrow();
-
-                daily.setReservedQuantity(
-                        daily.getReservedQuantity() - r.getQuantityPerRoom()
-                );
-            }
-        }
-
-        booking.setStatus(Booking.Status.CANCELLED);
+    private void move(StoreRoom s,ProductType p,int av,int lock){
+        InventoryStock st=inventoryRepo.findByStoreRoomIdAndProduct(s.getId(),p).orElseThrow();
+        if(st.getAvailableQty()+av<0 || st.getLockedQty()+lock<0)
+            throw new RuntimeException("Stock shortage "+p);
+        st.setAvailableQty(st.getAvailableQty()+av);
+        st.setLockedQty(st.getLockedQty()+lock);
     }
 }

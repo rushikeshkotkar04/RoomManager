@@ -1,39 +1,45 @@
 package com.example.RoomManager.controller;
 
-import com.example.RoomManager.dto.BookRoomRequest;
+import com.example.RoomManager.dto.CreateBookingRequest;
 import com.example.RoomManager.entity.Booking;
+import com.example.RoomManager.entity.Room;
+import com.example.RoomManager.repository.RoomRepository;
 import com.example.RoomManager.service.BookingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
-@RequestMapping("/bookings")
+@RequestMapping("/api/bookings")
 @RequiredArgsConstructor
 public class BookingController {
 
     private final BookingService service;
+    private final RoomRepository roomRepository;
 
     @PostMapping
-    public Booking book(@RequestBody BookRoomRequest request) {
-        return service.book(request);
+    public Booking create(@RequestBody CreateBookingRequest r){
+        return service.create(r);
     }
 
-    @PostMapping("/{id}/cancel")
-    public String cancel(@PathVariable Long id) {
-        service.cancel(id);
-        return "Cancelled successfully";
+    @PutMapping("/{id}/cancel")
+    public Booking cancel(@PathVariable Long id){
+        return service.cancel(id);
     }
 
-    @PostMapping("/bookings")
-    public String bookFromUI(BookRoomRequest request) {
-        service.book(request);
-        return "redirect:/bookings-page";
+    @PutMapping("/{id}/checkin")
+    public Booking in(@PathVariable Long id){
+        return service.checkIn(id);
     }
 
-    @GetMapping("/bookings/{id}/cancel")
-    public String cancelFromUI(@PathVariable Long id) {
-        service.cancel(id);
-        return "redirect:/bookings-page";
+    @PutMapping("/{id}/checkout")
+    public Booking out(@PathVariable Long id){
+        return service.checkOut(id);
     }
 
+    @GetMapping
+    public List<Room> getAllRooms(){
+        return roomRepository.findAll();
+    }
 }
