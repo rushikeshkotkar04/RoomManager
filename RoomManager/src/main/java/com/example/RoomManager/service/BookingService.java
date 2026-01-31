@@ -1,106 +1,110 @@
 package com.example.RoomManager.service;
 
-import com.example.RoomManager.constants.BookingStatus;
-import com.example.RoomManager.constants.ProductType;
-import com.example.RoomManager.dto.CreateBookingRequest;
-import com.example.RoomManager.entity.*;
-import com.example.RoomManager.repository.ApartmentRepository;
-import com.example.RoomManager.repository.BookingRepository;
-import com.example.RoomManager.repository.InventoryRepository;
-import com.example.RoomManager.repository.RoomRepository;
-import jakarta.transaction.Transactional;
+
+import com.example.RoomManager.constants.RoomStatus;
+import com.example.RoomManager.entity.Booking;
+import com.example.RoomManager.entity.Room;
+import com.example.RoomManager.entity.StoreRoom;
+import com.example.RoomManager.repository.ApartmentRepo;
+import com.example.RoomManager.repository.RoomRepo;
+import com.example.RoomManager.repository.StoreRoomRepo;
 import lombok.RequiredArgsConstructor;
-import org.springframework.scheduling.annotation.Async;
+import org.apache.coyote.Response;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
-import java.util.Optional;
+import java.util.Objects;
 
 
 @Service
 @RequiredArgsConstructor
 public class BookingService {
 
-    private final BookingRepository bookingRepo;
-    private final RoomRepository roomRepo;
-    private final InventoryRepository inventoryRepo;
-    private final PlanningService planningService;
+    @Autowired
+    private ApartmentRepo apartmentRepo;
+    @Autowired
+    private RoomRepo roomRepo;
+    @Autowired
+    private StoreRoomRepo storeRoomRepo;
+    @Autowired
+    private PlanningService planningService;
 
+    public String bookRoom(Booking booking){
+        int roomId=booking.getRoomId();
+        int apartmentId=booking.getApartmentId();
 
-    @Transactional
-    public Booking create(CreateBookingRequest req) {
+        Room room=roomRepo.findByRoomId(roomId);
+        StoreRoom storeRoom=storeRoomRepo.findByApartmentId(apartmentId);
 
-        try{
-            Optional<Room> room = roomRepo.findById(req.getRoomId());
-
-            System.out.println(roomRepo.findById(req.getRoomId()));
-            lock(room.get());
-
-            Booking b = new Booking();
-            b.setRoom(room.get());
-            b.setStartDate(req.getStartDate());
-            b.setEndDate(req.getEndDate());
-            b.setStatus(BookingStatus.BOOKED);
-            Booking saved = bookingRepo.save(b);
-            planningService.plan(b.getRoom().getApartment().getStoreRoom());
-
-
-            return bookingRepo.save(b);
-        }
-        catch (Exception ex){
-            System.out.println("Throws Exception");
+        if (room.getRoomStatus().equalsIgnoreCase(RoomStatus.BOOKED.toString())){
+            return "Room is already booked";
         }
 
-        return null;
+        int bed=room.getNoOfBed();
+        int reqBedsheet=storeRoom.getNoOfBedsheet();
+        int reqPillow=storeRoom.getNoOfPillowCover();
+        int reqTowel=storeRoom.getNoOfTowel();
+        if(reqBedsheet<bed || reqPillow<bed*2 || reqBedsheet<bed*2){
+            return "Inventory is not sufficient";
+        }
+
+        room.setRoomStatus(RoomStatus.BOOKED.toString());
+        room.setStartDate(booking.getStartDate());
+        room.setEndDate(booking.getEndDate());
+        storeRoom.setLockedBedsheet(storeRoom.getLockedBedsheet()+reqBedsheet);
+        storeRoom.setLockedPillowCover(storeRoom.getNoOfPillowCover()+reqPillow);
+        storeRoom.setLockedTowel(storeRoom.getNoOfTowel()+reqTowel);
+
+        roomRepo.save(room);
+        storeRoomRepo.save(storeRoom);
+        planningService.plan(storeRoom);
+        return "Room with room ID "+roomId+" is booked";
+
     }
 
-    @Transactional
-    public Booking cancel(Long id) {
-        Booking b = active(id);
-        release(b.getRoom());
-        b.setStatus(BookingStatus.CANCELLED);
-        return bookingRepo.save(b);
+    public String checkIn(Booking booking){
+        int roomId=booking.getRoomId();
+        int apartmentId=booking.getApartmentId();
+        Room room=roomRepo.findByRoomId(roomId);
+        StoreRoom storeRoom=storeRoomRepo.findByApartmentId(apartmentId);
+        room.setRoomStatus(RoomStatus.CHECK_IN.toString());
+        return "User checked in";
     }
 
-    @Transactional
-    public Booking checkOut(Long id) {
-        Booking b = active(id);
-        consume(b.getRoom());
-        b.setStatus(BookingStatus.CHECKED_OUT);
-        return bookingRepo.save(b);
+    public String checkOut(Booking booking){
+        int roomId=booking.getRoomId();
+        int apartmentId=booking.getApartmentId();
+        Room room=roomRepo.findByRoomId(roomId);
+        StoreRoom storeRoom=storeRoomRepo.findByApartmentId(apartmentId);
+        room.setRoomStatus(RoomStatus.CHECK_OUT.toString());
+        int bed=room.getNoOfBed();
+        int reqBedsheet=storeRoom.getNoOfBedsheet();
+        int reqPillow=storeRoom.getNoOfPillowCover();
+        int reqTowel=storeRoom.getNoOfTowel();
+        storeRoom.setLockedTowel(storeRoom.getNoOfTowel()-reqPillow);
+        storeRoom.setLockedBedsheet(storeRoom.getLockedBedsheet()-reqBedsheet);
+        storeRoom.setLockedPillowCover(storeRoom.getLockedPillowCover()-reqPillow);
+        return "User checked Out";
     }
 
-    @Transactional
-    public Booking checkIn(Long id) {
-        Booking b = active(id);
-        b.setStatus(BookingStatus.CHECKED_IN);
-        return bookingRepo.save(b);
-    }
+    public String cancel(Booking booking){
+        int roomId=booking.getRoomId();
+        int apartmentId=booking.getApartmentId();
+        Room room=roomRepo.findByRoomId(roomId);
+        StoreRoom storeRoom=storeRoomRepo.findByApartmentId(apartmentId);
+        room.setRoomStatus(RoomStatus.CHECK_OUT.toString());
+        int bed=room.getNoOfBed();
+        int reqBedsheet=storeRoom.getNoOfBedsheet();
+        int reqPillow=storeRoom.getNoOfPillowCover();
+        int reqTowel=storeRoom.getNoOfTowel();
+        storeRoom.setLockedTowel(storeRoom.getLockedTowel()-reqPillow);
+        storeRoom.setLockedBedsheet(storeRoom.getLockedBedsheet()-reqBedsheet);
+        storeRoom.setLockedPillowCover(storeRoom.getLockedPillowCover()-reqPillow);
 
-    private Booking active(Long id){
-        Booking b = bookingRepo.findById(id).orElseThrow();
-        if(b.getStatus()==BookingStatus.CANCELLED || b.getStatus()==BookingStatus.CHECKED_OUT)
-            throw new RuntimeException("Closed booking");
-        return b;
-    }
-
-    private void lock(Room r){ update(r,-1,1); }
-    private void release(Room r){ update(r,1,-1); }
-    private void consume(Room r){ update(r,0,-1); }
-
-    private void update(Room r,int av,int lock){
-        StoreRoom s=r.getApartment().getStoreRoom();
-        int beds=r.getBeds();
-        move(s,ProductType.BEDSHEET,av*beds,lock*beds);
-        move(s,ProductType.PILLOW_COVER,av*(beds*2),lock*(beds*2));
-        move(s,ProductType.TOWEL,av*beds,lock*beds);
-    }
-
-    private void move(StoreRoom s,ProductType p,int av,int lock){
-        InventoryStock st=inventoryRepo.findByStoreRoomIdAndProduct(s.getId(),p).orElseThrow();
-        if(st.getAvailableQty()+av<0 || st.getLockedQty()+lock<0)
-            throw new RuntimeException("Stock shortage "+p);
-        st.setAvailableQty(st.getAvailableQty()+av);
-        st.setLockedQty(st.getLockedQty()+lock);
+        storeRoom.setNoOfBedsheet(storeRoom.getNoOfBedsheet()+reqBedsheet);
+        storeRoom.setNoOfTowel(storeRoom.getNoOfTowel()+reqTowel);
+        storeRoom.setNoOfPillowCover(storeRoom.getNoOfPillowCover()+reqPillow);
+        return "Booking cancelled";
     }
 }

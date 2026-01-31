@@ -1,23 +1,31 @@
 package com.example.RoomManager.entity;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
-import lombok.Data;
-import lombok.*;
+import lombok.Getter;
+import lombok.Setter;
 
-import java.util.*;
+
 
 @Entity
-@Getter @Setter
+@Getter
+@Setter
 public class StoreRoom {
-    @Id @GeneratedValue
-    private Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
 
-    @OneToOne
+    private int noOfBedsheet;
+    private int noOfPillowCover;
+    private int noOfTowel;
+
+    private int lockedBedsheet;
+    private int lockedPillowCover;
+    private int lockedTowel;
+
+    @OneToOne(mappedBy = "storeRoom")
+    @JsonBackReference
     private Apartment apartment;
 
-    @OneToMany(mappedBy = "storeRoom", cascade = CascadeType.ALL)
-    @JsonManagedReference
-    private List<InventoryStock> stocks = new ArrayList<>();
+
 }

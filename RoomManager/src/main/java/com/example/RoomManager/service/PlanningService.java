@@ -1,63 +1,62 @@
 package com.example.RoomManager.service;
 
-import com.example.RoomManager.constants.OrderStatus;
-import com.example.RoomManager.constants.ProductType;
-import com.example.RoomManager.entity.InventoryStock;
-import com.example.RoomManager.entity.OrderItem;
+
+import com.example.RoomManager.constants.RoomStatus;
+import com.example.RoomManager.entity.Booking;
+import com.example.RoomManager.entity.Orders;
+import com.example.RoomManager.entity.Room;
 import com.example.RoomManager.entity.StoreRoom;
-import com.example.RoomManager.repository.InventoryRepository;
-import com.example.RoomManager.repository.OrderRepository;
-import lombok.RequiredArgsConstructor;
+import com.example.RoomManager.repository.RoomRepo;
+import com.example.RoomManager.repository.StoreRoomRepo;
+import lombok.AllArgsConstructor;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
-import java.util.Map;
+import java.util.List;
 
 @Service
-@RequiredArgsConstructor
+@AllArgsConstructor
 public class PlanningService {
 
-    private final RequirementService requirementService;
-    private final InventoryRepository inventoryRepo;
-    private final OrderRepository orderRepo;
-    private final OrderService orderService;
-
+    private RoomRepo roomRepo;
+    private StoreRoomRepo storeRoomRepo;
     @Async
-    public void plan(StoreRoom store) {
+    public void plan(StoreRoom storeRoom){
+        List<Room> rooms = roomRepo.findAll();
 
-        LocalDate targetDate = LocalDate.now().plusDays(1);
+        int totalRoomBedsheet=0;
+        int totalRoomPillow=0;
+        int totalRoomTowel=0;
 
-        Map<ProductType, Integer> required =
-                requirementService.get(targetDate).getRequired();
+        for (Room room:rooms){
+            String roomStatus = room.getRoomStatus();
+            int roomBed=room.getNoOfBed();
+            totalRoomBedsheet+=roomBed;
+            totalRoomPillow+=(roomBed*2);
+            totalRoomTowel+=(roomBed*2);
 
-        for (ProductType product : ProductType.values()) {
+        }
+        Orders order=new Orders();
+        boolean flag=false;
+        if (totalRoomBedsheet>storeRoom.getNoOfBedsheet()){
+            order.setNoOfBedsheet(totalRoomBedsheet-storeRoom.getNoOfBedsheet());
+            flag=true;
+        }
+        if(totalRoomPillow>storeRoom.getNoOfPillowCover()){
+            order.setNoOfPillowCover(totalRoomPillow-storeRoom.getNoOfPillowCover());
+            flag=true;
+        }
+        if (totalRoomTowel>storeRoom.getNoOfTowel()){
+            order.setNoOfTowel(totalRoomTowel-storeRoom.getNoOfTowel());
+            flag=true;
+        }
 
-            int needed = required.getOrDefault(product, 0);
-
-            InventoryStock stock =
-                    inventoryRepo.findByStoreRoomIdAndProduct(store.getId(), product)
-                            .orElseThrow();
-
-            int available = stock.getAvailableQty();
-
-            int incoming = orderRepo
-                    .findByStoreRoomIdAndDeliveryDateAndStatus(
-                            store.getId(), targetDate, OrderStatus.PLACED)
-                    .stream()
-                    .flatMap(o -> o.getItems().stream())
-                    .filter(i -> i.getProduct() == product)
-                    .mapToInt(OrderItem::getQuantity)
-                    .sum();
-
-            int total = available + incoming;
-
-            if (total < needed) {
-                int shortage = needed - total;
-                orderService.placeOrder(store, product, shortage, targetDate);
-                System.out.println("Order has been placed");
-            }
+        if (flag){
+            System.out.println(order);
+            System.out.println("Order has been sent");
+        }
+        else{
+            System.out.println("Nothing..............");
         }
     }
 }
-
