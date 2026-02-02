@@ -1,13 +1,11 @@
 package com.example.RoomManager.entity;
 
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.ZonedDateTime;
 
 
 @Entity
@@ -21,6 +19,11 @@ public class Orders {
     private int noOfBedsheet;
     private int noOfPillowCover;
     private int noOfTowel;
+
+    @OneToOne
+    private Apartment apartment;
+
+    private ZonedDateTime createdTimeDate;
 
 
     @Override

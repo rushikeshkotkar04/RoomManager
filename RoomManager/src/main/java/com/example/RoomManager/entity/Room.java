@@ -19,7 +19,8 @@ public class Room {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
     private int noOfBed;
-
+    private int pillowCover;
+    private int towel;
     private String roomStatus;
 
     @ManyToOne(cascade = CascadeType.ALL)

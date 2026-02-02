@@ -27,5 +27,8 @@ public class StoreRoom {
     @JsonBackReference
     private Apartment apartment;
 
+    @OneToOne
+    private Spare spare;
+
 
 }

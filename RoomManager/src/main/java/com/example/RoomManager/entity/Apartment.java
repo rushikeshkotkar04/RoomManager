@@ -26,4 +26,7 @@ public class Apartment {
     @JsonManagedReference
     private StoreRoom storeRoom;
 
+    @OneToOne(mappedBy = "orders",cascade = CascadeType.ALL)
+    private Orders orders;
+
 }
