@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Stores</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+
+<!-- Navbar -->
+<div th:replace="fragments/navbar :: body"></div>
+
+<h2>Store Rooms</h2>
+
+<table border="1" cellpadding="8" cellspacing="0">
+    <tr>
+        <th>ID</th>
+        <th>Packages Count</th>
+    </tr>
+
+    <tr th:each="store : ${stores}">
+        <td th:text="${store.id}"></td>
+        <td th:text="${store.roomPackage != null ? store.roomPackage.size() : 0}"></td>
+    </tr>
+</table>
+
+<br/>
+
+<a th:href="@{/stores/add}">
+    <button>Add Store</button>
+</a>
+
+</body>
+</html>

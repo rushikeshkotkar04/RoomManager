@@ -6,7 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 @Data
 @SpringBootTest
-class RoomManagerApplicationTests {
+class RoomPackageManagerApplicationTests {
 
 	@Test
 	void contextLoads() {

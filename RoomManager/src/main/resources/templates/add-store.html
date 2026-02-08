@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:replace="fragments/navbar :: body"></div>
+<h2>Add Store</h2>
+
+<form th:action="@{/stores/add}" method="post">
+    <button type="submit">Create Store</button>
+</form>
+
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:replace="~{fragments/navbar :: body}"></div>
+<h2>Add Room Package</h2>
+
+<!--<form th:action="@{/room-packages/add}" method="post" th:object="${roomPackage}">-->
+
+<!--    Beds: <input type="number" th:field="*{noOfBed}" /><br/>-->
+<!--    Pillow Covers: <input type="number" th:field="*{pillowCover}" /><br/>-->
+<!--    Towels: <input type="number" th:field="*{towel}" /><br/>-->
+
+<!--    Store:-->
+<!--    <select th:field="*{storeRoom}">-->
+<!--        <option th:each="store : ${stores}"-->
+<!--                th:value="${store}"-->
+<!--                th:text="'Store ' + ${store.id}">-->
+<!--        </option>-->
+<!--    </select>-->
+<!--    <br/>-->
+
+<!--    <button type="submit">Save Package</button>-->
+<!--</form>-->
+<form th:action="@{/room-packages/add}"
+      th:object="${roomPackage}"
+      method="post">
+
+    Room ID:
+    <input type="number" th:field="*{roomId}" required/><br/>
+
+    Beds:
+    <input type="number" th:field="*{noOfBed}" /><br/>
+
+    Pillow Covers:
+    <input type="number" th:field="*{pillowCover}" /><br/>
+
+    Towels:
+    <input type="number" th:field="*{towel}" /><br/>
+
+    Store:
+    <select th:field="*{storeRoomId}" required>
+        <option value="">-- Select Store --</option>
+        <option th:each="store : ${stores}"
+                th:value="${store.id}"
+                th:text="'Store ' + ${store.id}">
+        </option>
+    </select>
+
+    <br/><br/>
+    <button type="submit">Save Package</button>
+</form>
+
+</body>
+</html>

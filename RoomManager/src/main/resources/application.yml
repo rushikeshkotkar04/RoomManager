@@ -6,6 +6,8 @@ spring:
     username: root
     password: Rushi@10
     driver-class-name: com.mysql.cj.jdbc.Driver
+  required:
+    count: 2
 
   # JPA / Hibernate
   jpa.hibernate.ddl-auto : update
@@ -17,3 +19,16 @@ spring:
           hibernate:
             dialect: MySQLDialect
 
+
+#Spring:
+#  datasource:
+#    url: jdbc:postgresql://localhost:5432/RoomManager
+#    username: admin
+#    password: Rushi@10
+#    driver-class-name: org.postgresql.Driver
+#
+#    jpa:
+#      database-platform: org.hibernate.dialect.PostgreSQLDialect
+#      hibernate:
+#        ddl-auto: update   # creates tables automatically
+#      show-sql: true
