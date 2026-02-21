@@ -1,0 +1,7 @@
+<script>
+    let products = [[${products}]];
+    let msg = "Stock not sufficient for:\n" + products.join(", ");
+    if (confirm(msg + "\nDo you want to place order?")) {
+        window.location = "/order/create";
+    }
+</script>

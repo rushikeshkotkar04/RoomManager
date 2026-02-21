@@ -1,0 +1,43 @@
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="layout :: body">
+
+<h3>Tomorrow Planning</h3>
+
+<p>
+  Expected Rooms:
+  <b th:text="${expectedRooms}"></b>
+</p>
+
+<table class="table table-bordered">
+  <thead class="table-dark">
+  <tr>
+    <th>Product</th>
+    <th>Required</th>
+    <th>Status</th>
+  </tr>
+  </thead>
+  <tbody>
+  <tr th:each="r : ${required}">
+    <td th:text="${r.key}"></td>
+    <td th:text="${r.value}"></td>
+    <td>
+  <span th:if="${shortage[r.key] != null}"
+        class="text-danger fw-bold">
+    ORDER REQUIRED
+  </span>
+      <span th:if="${shortage[r.key] == null}"
+            class="text-success">
+    OK
+  </span>
+    </td>
+  </tr>
+  </tbody>
+</table>
+
+<div class="text-end"
+     th:if="${!shortage.isEmpty()}">
+  <button class="btn btn-danger">
+    Place Order (End of Day)
+  </button>
+</div>
+</html>
